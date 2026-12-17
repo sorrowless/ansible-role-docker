@@ -9,7 +9,6 @@ docker_packages:
   - "docker-{{ docker_edition }}-rootless-extras{{ docker_version}}"
   - "containerd.io"
   - "docker-buildx-plugin"
-  - "docker-compose"
 docker_packages_state: present
 
 # Service options.
@@ -23,6 +22,7 @@ docker_remote_port_open: false
 docker_interface_remote: 0.0.0.0
 docker_remote_port: 2375
 docker_service_file_name: /lib/systemd/system/docker.service
+docker_add_repository_key: true
 
 # Docker Compose Plugin options.
 docker_install_compose_plugin: false
@@ -88,6 +88,11 @@ docker_daemon:
   storage-driver: "{{ docker_storage_driver }}"
   data-root: "{{ docker_data_root }}"
   live-restore: "{{ docker_live_restore }}"
+  default-ulimits:
+    nofile:
+      Name: "nofile"
+      Soft: 65536
+      Hard: 65536
 
 docker_daemon_json:
   log-opts:

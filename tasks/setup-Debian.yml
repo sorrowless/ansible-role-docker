@@ -1,6 +1,6 @@
 ---
 - name: Ensure old versions of Docker are not installed.
-  package:
+  ansible.builtin.package:
     name:
       - docker
       - docker.io
@@ -8,7 +8,7 @@
     state: absent
 
 - name: Ensure dependencies are installed.
-  apt:
+  ansible.builtin.apt:
     name:
       - apt-transport-https
       - ca-certificates
@@ -21,7 +21,7 @@
   when: docker_add_repo | bool
 
 - name: Ensure additional dependencies are installed (on Ubuntu < 20.04 and any other systems).
-  apt:
+  ansible.builtin.apt:
     name: gnupg2
     state: present
   when: ansible_facts["distribution"] != 'Ubuntu' or ansible_facts['distribution_version'] is version('20.04', '<')
@@ -31,7 +31,7 @@
   delay: 3
 
 - name: Ensure additional dependencies are installed (on Ubuntu >= 20.04).
-  apt:
+  ansible.builtin.apt:
     name: gnupg
     state: present
   when: ansible_facts["distribution"] == 'Ubuntu' and ansible_facts['distribution_version'] is version('20.04', '>=')
@@ -52,16 +52,19 @@
   when: docker_add_repo | bool
 
 - name: Ensure curl is present (on older systems without SNI).
-  package: name=curl state=present
-  when: add_repository_key is failed and docker_add_repo | bool
+  ansible.builtin.package:
+    name:
+      - curl
+    state: present
+  when: add_repository_key is failed and docker_add_repo | bool and docker_add_repository_key
 
 - name: Add Docker apt key (alternative for older systems without SNI).
-  shell: >
+  ansible.builtin.shell: >
     curl -sSL {{ docker_apt_gpg_key }} | apt-key add -
-  when: add_repository_key is failed and docker_add_repo | bool
+  when: add_repository_key is failed and docker_add_repo | bool and docker_add_repository_key
 
 - name: Add Docker repository.
-  apt_repository:
+  ansible.builtin.apt_repository:
     repo: "{{ docker_apt_repository }}"
     state: present
     filename: "{{ docker_apt_filename }}"

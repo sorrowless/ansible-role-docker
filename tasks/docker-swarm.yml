@@ -9,7 +9,7 @@
     - swarm
 
 - name: Check if swarm is already configured
-  set_fact:
+  ansible.builtin.set_fact:
     swarm_is_configured: "{{ hostvars[item].docker_swarm_info.docker_swarm_active }}"
   loop: "{{ docker_swarm_nodes_list }}"
   run_once: true
@@ -19,7 +19,7 @@
     - swarm
 
 - name: Find manager
-  set_fact:
+  ansible.builtin.set_fact:
     swarm_manager_hostname: "{{ hostvars[item].inventory_hostname }}"
   loop: "{{ docker_swarm_nodes_list }}"
   run_once: true
@@ -31,7 +31,7 @@
     - swarm
 
 - name: Check limit if there's a manager
-  debug:
+  ansible.builtin.debug:
     msg: For configuring the sworm you should add any manager to limit
   run_once: true
   failed_when: true
@@ -84,19 +84,19 @@
 - name: Get the join-tokens.
   community.docker.docker_swarm:
   register: docker_info
-  delegate_to: "{{ swarm_manager_hostname }}"
+  delegate_to: "{{ swarm_manager_hostname | default(inventory_hostname) }}"
   tags:
     - swarm
 
 - name: Declare the address of the first Swarm manager as a fact.
-  set_fact:
+  ansible.builtin.set_fact:
     docker_manager_address: "{{ docker_swarm_addr }}:{{ docker_swarm_port }}"
   when: "inventory_hostname == swarm_manager_hostname"
   tags:
     - swarm
 
 - name: Distribute the fact containing address of the first Swarm manager.
-  set_fact:
+  ansible.builtin.set_fact:
     docker_manager_address: "{{ hostvars[swarm_manager_hostname]['docker_manager_address'] }}"
   when: "inventory_hostname != swarm_manager_hostname"
   tags:
@@ -136,7 +136,7 @@
   community.docker.docker_node:
     hostname: "{{ ansible_facts['nodename'] }}"
     role: manager
-  delegate_to: "{{ swarm_manager_hostname }}"
+  delegate_to: "{{ swarm_manager_hostname | default(inventory_hostname) }}"
   when: docker_swarm_manager
   tags:
     - swarm
@@ -145,46 +145,46 @@
   community.docker.docker_node:
     hostname: "{{ ansible_facts['nodename'] }}"
     role: worker
-  delegate_to: "{{ swarm_manager_hostname }}"
+  delegate_to: "{{ swarm_manager_hostname | default(inventory_hostname) }}"
   when: not docker_swarm_manager
   tags:
     - swarm
 
 - name: Ensure pip installation
-  package:
+  ansible.builtin.package:
     name: "python3-pip"
     state: present
   tags:
     - swarm
 
 - name: Ensure jsondiff
+  when:
+    - docker_swarm_manager
+    - ansible_facts["distribution"] | lower == "ubuntu"
+    - ansible_facts["distribution_major_version"] | int < 24
   block:
     - name: Install newer version of pip itself
-      pip:
+      ansible.builtin.pip:
         name: "pip"
         state: latest
         executable: pip3
 
     - name: Install jsondiff from pip
-      pip:
+      ansible.builtin.pip:
         name: "jsondiff"
         state: present
         executable: pip3
-  when:
-    - docker_swarm_manager
-    - ansible_facts["distribution"] == "ubuntu"
-    - ansible_facts["distribution_major_version"] | int != 24
   tags:
     - swarm
 
 - name: Ensure jsondiff
-  package:
+  ansible.builtin.package:
     name: "python3-jsondiff"
     state: present
   when:
     - docker_swarm_manager
-    - ansible_facts["distribution"] == "ubuntu"
-    - ansible_facts["distribution_major_version"] | int == 24
+    - ansible_facts["distribution"] | lower == "ubuntu"
+    - ansible_facts["distribution_major_version"] | int >= 24
   tags:
     - swarm
 
@@ -192,7 +192,7 @@
   community.docker.docker_node:
     hostname: "{{ ansible_facts['nodename'] }}"
     availability: "{{ docker_swarm_availability }}"
-  delegate_to: "{{ swarm_manager_hostname }}"
+  delegate_to: "{{ swarm_manager_hostname | default(inventory_hostname) }}"
   tags:
     - swarm
 
@@ -201,6 +201,6 @@
     hostname: "{{ ansible_facts['nodename'] }}"
     labels: "{{ docker_swarm_node_labels }}"
     labels_state: replace
-  delegate_to: "{{ swarm_manager_hostname }}"
+  delegate_to: "{{ swarm_manager_hostname | default(inventory_hostname) }}"
   tags:
     - swarm

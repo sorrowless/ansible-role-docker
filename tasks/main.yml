@@ -1,33 +1,33 @@
 ---
 - name: Load OS-specific vars.
-  include_vars: "{{ lookup('first_found', params) }}"
+  ansible.builtin.include_vars: "{{ lookup('first_found', params) }}"
   vars:
     params:
       files:
-        - "{{ ansible_facts['distribution'] | replace (' ', '') }}.yml"
-        - "{{ ansible_facts['os_family'] | replace (' ', '') }}.yml"
+        - "{{ ansible_facts['distribution'] | replace(' ', '') }}.yml"
+        - "{{ ansible_facts['os_family'] | replace(' ', '') }}.yml"
         - main.yml
       paths:
         - 'vars'
 
-- include_tasks: setup-RedHat.yml
+- ansible.builtin.include_tasks: setup-RedHat.yml
   when: ansible_facts["os_family"] == 'RedHat'
 
-- include_tasks: setup-Debian.yml
+- ansible.builtin.include_tasks: setup-Debian.yml
   when: ansible_facts["os_family"] == 'Debian'
 
-- include_tasks: "setup-Debian.yml"
+- ansible.builtin.include_tasks: "setup-Debian.yml"
   when: ansible_facts["os_family"] == 'Astra Linux'
 
 - name: Ensure group "docker" exists with correct gid
-  group:
+  ansible.builtin.group:
     name: docker
     state: present
     gid: "{{ docker_group_id }}"
-  when: docker_service_group == true
+  when: docker_service_group
 
 - name: Creating /etc/docker
-  file:
+  ansible.builtin.file:
     name: /etc/docker
     owner: root
     group: root
@@ -35,19 +35,19 @@
     state: directory
 
 - name: docker_daemon | Override default daemon with syslog_opts
-  set_fact:
+  ansible.builtin.set_fact:
     docker_daemon: "{{ docker_daemon | combine(docker_daemon_syslog, recursive=True) }}"
   tags: always
   when: docker_log_driver == "syslog"
 
 - name: docker_daemon | Override default daemon with json_opts
-  set_fact:
+  ansible.builtin.set_fact:
     docker_daemon: "{{ docker_daemon | combine(docker_daemon_json, recursive=True) }}"
   tags: always
   when: docker_log_driver == "json-file"
 
 - name: Create daemon.json
-  template:
+  ansible.builtin.template:
     src: etc/docker/daemon.json.j2
     dest: /etc/docker/daemon.json
     owner: root
@@ -56,7 +56,7 @@
   notify: restart docker
 
 - name: Install Docker packages.
-  package:
+  ansible.builtin.package:
     name: "{{ docker_packages }}"
     state: "{{ docker_packages_state }}"
   notify: restart docker
@@ -64,7 +64,7 @@
   when: "ansible_version.full is version_compare('2.12', '<') or ansible_facts['os_family'] not in ['RedHat', 'Debian']"
 
 - name: Install Docker packages (with downgrade option).
-  package:
+  ansible.builtin.package:
     name: "{{ docker_packages }}"
     state: "{{ docker_packages_state }}"
     allow_downgrade: true
@@ -73,24 +73,24 @@
   when: "ansible_version.full is version_compare('2.12', '>=') and ansible_facts['os_family'] in ['RedHat', 'Debian']"
 
 - name: Install docker-compose plugin.
-  package:
+  ansible.builtin.package:
     name: "{{ docker_compose_package }}"
     state: "{{ docker_compose_package_state }}"
   notify: restart docker
   ignore_errors: "{{ ansible_check_mode }}"
-  when: "docker_install_compose_plugin | bool == true and (ansible_version.full is version_compare('2.12', '<') or ansible_facts['os_family'] not in ['RedHat', 'Debian'])"
+  when: "docker_install_compose_plugin | bool and (ansible_version.full is version_compare('2.12', '<') or ansible_facts['os_family'] not in ['RedHat', 'Debian'])"
 
 - name: Install docker-compose-plugin (with downgrade option).
-  package:
+  ansible.builtin.package:
     name: "{{ docker_compose_package }}"
     state: "{{ docker_compose_package_state }}"
     allow_downgrade: true
   notify: restart docker
   ignore_errors: "{{ ansible_check_mode }}"
-  when: "docker_install_compose_plugin | bool == true and ansible_version.full is version_compare('2.12', '>=') and ansible_facts['os_family'] in ['RedHat', 'Debian']"
+  when: "docker_install_compose_plugin | bool and ansible_version.full is version_compare('2.12', '>=') and ansible_facts['os_family'] in ['RedHat', 'Debian']"
 
 - name: Configure Docker daemon options.
-  copy:
+  ansible.builtin.copy:
     content: "{{ docker_daemon_options | to_nice_json }}"
     dest: /etc/docker/daemon.json
     mode: 0644
@@ -98,7 +98,7 @@
   notify: restart docker
 
 - name: Change remote port in service
-  ini_file:
+  community.general.ini_file:
     dest: "{{ docker_service_file_name }}"
     section: Service
     option: ExecStart
@@ -110,7 +110,7 @@
     - restart docker
 
 - name: Ensure Docker is started and enabled at boot.
-  service:
+  ansible.builtin.service:
     name: docker
     state: "{{ docker_service_state }}"
     enabled: "{{ docker_service_enabled }}"
@@ -118,27 +118,29 @@
   when: docker_service_manage | bool
 
 - name: Ensure handlers are notified now to avoid firewall conflicts.
-  meta: flush_handlers
+  ansible.builtin.meta: flush_handlers
 
-- include_tasks: docker-compose.yml
+- name: Include task docker-compose.yml
+  ansible.builtin.include_tasks: docker-compose.yml
   when: docker_install_compose | bool
 
 - name: Get docker group info using getent.
-  getent:
+  ansible.builtin.getent:
     database: group
     key: docker
     split: ':'
   when: docker_users | length > 0
 
 - name: Check if there are any users to add to the docker group.
-  set_fact:
+  ansible.builtin.set_fact:
     at_least_one_user_to_modify: true
   when:
     - docker_users | length > 0
     - item not in ansible_facts.getent_group["docker"][2]
   with_items: "{{ docker_users }}"
 
-- include_tasks: docker-users.yml
+- name: Include task docker-users.yml
+  ansible.builtin.include_tasks: docker-users.yml
   when: at_least_one_user_to_modify is defined
 
 - name: Log into registry
@@ -154,7 +156,7 @@
     - login
 
 - name: Set list of swarm nodes
-  set_fact:
+  ansible.builtin.set_fact:
     docker_swarm_nodes_list: "{{ docker_swarm_nodes_list | default ([]) + [item] }}"
   loop: "{{ ansible_play_batch }}"
   run_once: true
@@ -173,12 +175,14 @@
   tags:
     - swarm
 
-- include_tasks: docker-swarm.yml
+- name: Include tasks docker-swarm.yml
+  ansible.builtin.include_tasks: docker-swarm.yml
   tags:
     - swarm
   when: docker_swarm_configure
 
-- include_tasks:
+- name: Include tasks docker-networks.yml
+  ansible.builtin.include_tasks:
     file: docker-networks.yml
     apply:
       tags:
