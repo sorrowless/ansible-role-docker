@@ -9,7 +9,6 @@ docker_packages:
   - "docker-{{ docker_edition }}-rootless-extras{{ docker_version}}"
   - "containerd.io"
   - "docker-buildx-plugin"
-  - "docker-compose"
 docker_packages_state: present
 
 # Service options.
@@ -23,18 +22,12 @@ docker_remote_port_open: false
 docker_interface_remote: 0.0.0.0
 docker_remote_port: 2375
 docker_service_file_name: /lib/systemd/system/docker.service
+docker_add_repository_key: true
 
 # Docker Compose Plugin options.
 docker_install_compose_plugin: false
 docker_compose_package: docker-compose-plugin
 docker_compose_package_state: present
-
-# Docker Compose options.
-docker_install_compose: false
-docker_compose_version: "v2.11.1"
-docker_compose_arch: "{{ ansible_facts['architecture'] }}"
-docker_compose_url: "https://github.com/docker/compose/releases/download/{{ docker_compose_version }}/docker-compose-linux-{{ docker_compose_arch }}"
-docker_compose_path: /usr/local/bin/docker-compose
 
 # Docker repo URL.
 docker_repo_url: https://download.docker.com/linux
@@ -88,6 +81,11 @@ docker_daemon:
   storage-driver: "{{ docker_storage_driver }}"
   data-root: "{{ docker_data_root }}"
   live-restore: "{{ docker_live_restore }}"
+  default-ulimits:
+    nofile:
+      Name: "nofile"
+      Soft: 65536
+      Hard: 65536
 
 docker_daemon_json:
   log-opts:

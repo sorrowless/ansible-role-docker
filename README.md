@@ -42,13 +42,6 @@ Variables to control the state of the `docker` service, and whether it should st
 
 Docker Compose Plugin installation options. These differ from the below in that docker-compose is installed as a docker plugin (and used with `docker compose`) instead of a standalone binary.
 
-    docker_install_compose: true
-    docker_compose_version: "1.26.0"
-    docker_compose_arch: "{{ ansible_facts["architecture"] }}"
-    docker_compose_path: /usr/local/bin/docker-compose
-
-Docker Compose installation options.
-
     docker_add_repo: true
 
 Controls whether this role will add the official Docker repository. Set to `false` if you want to use the default docker packages for your system or manage the package repository on your own.
